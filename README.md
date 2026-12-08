@@ -30,8 +30,8 @@ Requires **Python 3.10 or newer**.
 ## Quick start (no camera, no broker)
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/smart-shopping-cart-edge-ai.git
-cd smart-shopping-cart-edge-ai
+git clone https://github.com/ajaymahadevan2000-sudo/smart_shopping_cart_edge_ai.git
+cd smart_shopping_cart_edge_ai
 python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements-cloud.txt requests
