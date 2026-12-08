@@ -1,0 +1,5 @@
+# Everything needed to run the test suite (no camera or GPU libraries required)
+-r requirements-cloud.txt
+pytest>=8.0
+httpx>=0.27
+requests>=2.31

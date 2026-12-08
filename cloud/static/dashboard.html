@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Cart Dashboard</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#667085; --accent:#1f6feb; --line:#e4e7ec; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12161c; --card:#1b212a; --text:#e6e9ee; --muted:#9aa4b2; --accent:#5b9dff; --line:#2a323d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 8px; }
+  h1 { margin:0; font-size:22px; }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  main { padding:16px 24px 32px; display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .cards { grid-column:1/-1; display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .stat .n { font-size:28px; font-weight:650; }
+  .stat .l { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  h2 { font-size:15px; margin:0 0 12px; }
+  .bar-row { display:grid; grid-template-columns: 110px 1fr 40px; gap:8px; align-items:center; font-size:13px; margin:6px 0; }
+  .bar { background:var(--line); border-radius:4px; height:10px; overflow:hidden; }
+  .bar > span { display:block; height:100%; background:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .wide { grid-column:1/-1; overflow-x:auto; }
+  .empty { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart Cart Dashboard</h1>
+  <div class="sub" id="status">Loading...</div>
+</header>
+<main>
+  <section class="cards" id="cards"></section>
+  <section class="card"><h2>Top items</h2><div id="top-items"></div></section>
+  <section class="card"><h2>Shopper behaviour</h2><div id="behaviour"></div></section>
+  <section class="card wide"><h2>Recommendations (items bought together)</h2><div id="rules"></div></section>
+  <section class="card wide"><h2>Recent events</h2><div id="events"></div></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = String(text);   // textContent: never inject HTML
+  if (className) node.className = className;
+  return node;
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(url + " returned " + response.status);
+  return response.json();
+}
+
+function renderBars(container, rows, labelKey, valueKey) {
+  container.replaceChildren();
+  if (!rows.length) { container.append(el("div", "No data yet", "empty")); return; }
+  const max = Math.max(...rows.map((r) => r[valueKey]), 1);
+  for (const row of rows) {
+    const line = el("div", null, "bar-row");
+    const bar = el("div", null, "bar");
+    const fill = document.createElement("span");
+    fill.style.width = (100 * row[valueKey] / max) + "%";
+    bar.append(fill);
+    line.append(el("span", row[labelKey]), bar, el("span", row[valueKey]));
+    container.append(line);
+  }
+}
+
+function renderTable(container, headers, rows) {
+  container.replaceChildren();
+  if (!rows.length) { container.append(el("div", "No data yet", "empty")); return; }
+  const table = el("table");
+  const head = el("tr");
+  headers.forEach((h) => head.append(el("th", h)));
+  table.append(head);
+  for (const row of rows) {
+    const tr = el("tr");
+    row.forEach((cell) => tr.append(el("td", cell)));
+    table.append(tr);
+  }
+  container.append(table);
+}
+
+async function refresh() {
+  try {
+    const [summary, top, behaviour, rules, events] = await Promise.all([
+      getJson("/api/analytics/summary"),
+      getJson("/api/analytics/top-items?limit=8"),
+      getJson("/api/analytics/behaviour"),
+      getJson("/api/analytics/associations?min_support=0.05&min_confidence=0.3"),
+      getJson("/api/events?limit=15"),
+    ]);
+
+    const cards = $("cards");
+    cards.replaceChildren();
+    [["Events", summary.events], ["Carts", summary.carts], ["Checkouts", summary.baskets], ["Items sold", summary.items_sold]]
+      .forEach(([label, value]) => {
+        const card = el("div", null, "card stat");
+        card.append(el("div", value, "n"), el("div", label, "l"));
+        cards.append(card);
+      });
+
+    renderBars($("top-items"), top, "item", "total_quantity");
+    renderBars($("behaviour"), behaviour, "behaviour", "count");
+    renderTable($("rules"), ["If the cart has", "recommend", "support", "confidence", "lift"],
+      rules.slice(0, 10).map((r) => [r.antecedent, r.consequent, r.support, r.confidence, r.lift]));
+    renderTable($("events"), ["Time", "Cart", "Type", "Item / behaviour", "Qty"],
+      events.map((e) => [e.ts.replace("T", " ").slice(0, 19), e.cart_id, e.type, e.item || e.behaviour || "", e.quantity ?? ""]));
+    $("status").textContent = "Updated " + new Date().toLocaleTimeString() + " (refreshes every 5 seconds)";
+  } catch (error) {
+    $("status").textContent = "Could not load data: " + error.message;
+  }
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

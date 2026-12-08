@@ -1,0 +1,5 @@
+# Runs on the cart (camera + on-device inference)
+ultralytics>=8.2
+opencv-python>=4.8
+paho-mqtt>=2.0,<3
+requests>=2.31

@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.env
+*.log
+
+# runtime data
+*.db
+*.db-wal
+*.db-shm
+edge_buffer.jsonl*
+model_store/
+
+# model weights and training output (publish weights with cloud.publish_model instead)
+*.pt
+*.onnx
+*.h5
+*.version
+*.download
+runs/
+data/
+
+.DS_Store
